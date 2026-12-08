@@ -178,6 +178,48 @@ static int write_file(const char *path, const void *d, size_t n)
     return w == n;
 }
 
+
+static void load_battery(void)
+{
+    FILE *f;
+    uint8_t *data;
+    size_t n;
+    size_t read_size;
+
+    if (!g_loaded || !gbc_has_battery(g_gb))
+        return;
+
+    n = gbc_save_size(g_gb);
+    if (!n)
+        return;
+
+    char p[MAX_PATH];
+    make_path(p, g_rom_path, ".sav");
+    f = fopen(p, "rb");
+
+    if (!f)
+        return; // No previous save exists yet.
+
+    data = (uint8_t *)malloc(n);
+
+    if (!data) {
+        fclose(f);
+        return;
+    }
+
+    read_size = fread(data, 1, n, f);
+    fclose(f);
+
+    if (read_size == n) {
+        gbc_save_set(g_gb, data, n);
+        printf("Battery save loaded: %s\n", p);
+    } else {
+        printf("Battery save has incorrect size.\n");
+    }
+
+    free(data);
+}
+
 static void save_battery(void)
 {
     if (!g_loaded || !gbc_has_battery(g_gb) || !gbc_save_size(g_gb)) return;
@@ -476,6 +518,8 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
     xinput_init();
 
     if (__argc > 1) load_rom(__argv[1]);
+
+    load_battery();
 
     LARGE_INTEGER freq, now, next;
     QueryPerformanceFrequency(&freq);

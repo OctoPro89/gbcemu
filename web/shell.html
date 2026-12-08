@@ -1,0 +1,233 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GBC Emulator</title>
+<style>
+* { box-sizing: border-box; }
+
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #000;
+    color: #ddd;
+    font: 13px "Segoe UI", Tahoma, sans-serif;
+}
+
+#app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background: #000;
+}
+
+#menubar {
+    display: flex;
+    flex: 0 0 28px;
+    align-items: stretch;
+    background: #eee;
+    color: #111;
+    border-bottom: 1px solid #888;
+    user-select: none;
+}
+
+.menu {
+    position: relative;
+    padding: 5px 12px;
+    cursor: default;
+}
+
+.menu:hover, .menu.open {
+    background: #cce4f7;
+}
+
+.dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 180px;
+    padding: 3px;
+    background: #f5f5f5;
+    color: #111;
+    border: 1px solid #888;
+    box-shadow: 2px 3px 6px #0008;
+    z-index: 20;
+}
+
+.menu.open .dropdown { display: block; }
+
+.dropdown button {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding: 6px 12px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    cursor: default;
+}
+
+.dropdown button:hover {
+    background: #cce4f7;
+}
+
+.dropdown hr {
+    border: 0;
+    border-top: 1px solid #ccc;
+}
+
+.shortcut {
+    color: #666;
+    margin-left: 24px;
+}
+
+#viewport {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    overflow: hidden;
+    position: relative;
+}
+
+#screen {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    outline: none;
+}
+
+#drop-hint {
+    position: absolute;
+    color: #777;
+    pointer-events: none;
+    text-align: center;
+    line-height: 1.8;
+}
+
+#statusbar {
+    display: flex;
+    flex: 0 0 24px;
+    align-items: center;
+    padding: 0 8px;
+    background: #eee;
+    color: #222;
+    border-top: 1px solid #888;
+    gap: 18px;
+    font-size: 12px;
+}
+
+#statusbar span:last-child {
+    margin-left: auto;
+}
+
+#rom-input { display: none; }
+
+@media (max-width: 500px) {
+    #menubar { flex-basis: 32px; }
+    .menu { padding: 7px 8px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+    <div id="menubar">
+        <div class="menu" data-menu="file">
+            File
+            <div class="dropdown">
+                <button data-action="open">Open ROM... <span class="shortcut">Ctrl+O</span></button>
+                <hr>
+                <button data-action="unload">Exit <span class="shortcut">Esc</span></button>
+            </div>
+        </div>
+
+        <div class="menu" data-menu="emulation">
+            Emulation
+            <div class="dropdown">
+                <button data-action="pause">Pause <span class="shortcut">P</span></button>
+                <button data-action="reset">Reset <span class="shortcut">Ctrl+R</span></button>
+                <button data-action="mute">Mute <span class="shortcut">M</span></button>
+            </div>
+        </div>
+
+        <div class="menu" data-menu="video">
+            Video
+            <div class="dropdown">
+                <button data-scale="1">1x</button>
+                <button data-scale="2">2x</button>
+                <button data-scale="3">3x</button>
+                <button data-scale="4">4x</button>
+                <button data-scale="5">5x</button>
+                <hr>
+                <button data-scale="0">Fill</button>
+            </div>
+        </div>
+        <div class="menu" onclick="toggleFullscreen()">
+            Fullscreen
+        </div>
+    </div>
+
+    <div id="viewport">
+        <canvas id="screen" width="240" height="160" tabindex="0"></canvas>
+        <div id="drop-hint">
+            GBC Emulator<br>
+            Drop a .gb / .gbc file here or press Ctrl+O
+        </div>
+    </div>
+
+    <div id="statusbar">
+        <span id="game-title">No ROM loaded</span>
+        <span id="pause-status"></span>
+        <span id="audio-status">Audio: ready</span>
+        <span id="fps">0.0 FPS</span>
+    </div>
+</div>
+
+<input id="rom-input" type="file" accept=".gb,.gbc,.bin,application/octet-stream">
+
+<script>
+var Module = {
+    preRun: [function() {
+        const mountPoint = "/saves";
+
+        try {
+            FS.mkdir(mountPoint);
+        } catch (e) {
+            // Directory already exists.
+        }
+
+        FS.mount(IDBFS, {}, mountPoint);
+
+        // Wait for existing browser saves before starting.
+        addRunDependency("idbfs-init");
+
+        FS.syncfs(true, function(error) {
+            if (error) {
+                console.error("Could not restore saves:", error);
+            }
+
+            removeRunDependency("idbfs-init");
+        });
+    }]
+};
+</script>
+
+<script src="frontend.js"></script>
+{{{ SCRIPT }}}
+</body>
+</html>
